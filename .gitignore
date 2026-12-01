@@ -39,3 +39,11 @@ yarn-error.log*
 # typescript
 *.tsbuildinfo
 next-env.d.ts
+
+# auto-generated tool hints
+AGENTS.md
+CLAUDE.md
+.agents/
+.claude/
+skills-lock.json
+convex/_generated/ai/

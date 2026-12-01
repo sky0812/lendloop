@@ -1,9 +1,10 @@
 const encoder = new TextEncoder();
 
 async function key(secret: string): Promise<CryptoKey> {
+  const raw = encoder.encode(secret);
   return await crypto.subtle.importKey(
     "raw",
-    encoder.encode(secret),
+    raw as BufferSource,
     { name: "HMAC", hash: "SHA-256" },
     false,
     ["sign", "verify"],
@@ -26,7 +27,8 @@ function fromHex(hex: string): Uint8Array {
 
 export async function sign(body: string, secret: string, timestamp: string): Promise<string> {
   const k = await key(secret);
-  const sig = await crypto.subtle.sign("HMAC", k, encoder.encode(`${timestamp}.${body}`));
+  const data = encoder.encode(`${timestamp}.${body}`);
+  const sig = await crypto.subtle.sign("HMAC", k, data as BufferSource);
   return toHex(sig);
 }
 
@@ -48,7 +50,8 @@ export async function verify(opts: {
   const k = await key(secret);
   try {
     const provided = fromHex(signature);
-    const ok = await crypto.subtle.verify("HMAC", k, provided, encoder.encode(`${timestamp}.${body}`));
+    const data = encoder.encode(`${timestamp}.${body}`);
+    const ok = await crypto.subtle.verify("HMAC", k, provided as BufferSource, data as BufferSource);
     return ok ? { ok: true } : { ok: false, reason: "signature mismatch" };
   } catch {
     return { ok: false, reason: "bad signature encoding" };
