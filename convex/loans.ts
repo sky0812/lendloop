@@ -1,5 +1,5 @@
 import { v } from "convex/values";
-import { mutation, query, internalQuery, internalMutation } from "./_generated/server";
+import { mutation, query, internalQuery, internalMutation, QueryCtx } from "./_generated/server";
 import { Doc } from "./_generated/dataModel";
 import { requireAdmin, requireUser } from "./users";
 
@@ -33,7 +33,7 @@ export const listAllForAdmin = query({
   },
 });
 
-async function hydrate(ctx: { db: { get: (id: any) => Promise<any> } }, rows: Doc<"loans">[]) {
+async function hydrate(ctx: QueryCtx, rows: Doc<"loans">[]) {
   return await Promise.all(
     rows.map(async (l) => ({
       ...l,

@@ -1,5 +1,5 @@
 import { v } from "convex/values";
-import { mutation, query, internalMutation, internalQuery, action, internalAction } from "./_generated/server";
+import { mutation, query, QueryCtx } from "./_generated/server";
 import { internal } from "./_generated/api";
 import { requireUser } from "./users";
 import { Doc } from "./_generated/dataModel";
@@ -77,7 +77,7 @@ export const listIncoming = query({
   },
 });
 
-async function hydrate(ctx: { db: { get: (id: Doc<"tools">["_id"] | Doc<"users">["_id"]) => Promise<any> } }, rows: Doc<"requests">[]) {
+async function hydrate(ctx: QueryCtx, rows: Doc<"requests">[]) {
   return await Promise.all(
     rows.map(async (r) => ({
       ...r,
