@@ -1,12 +1,16 @@
 "use client";
 
-import { useMutation, useQuery } from "convex/react";
+import { useConvexAuth, useMutation, useQuery } from "convex/react";
 import { api } from "@/convex/_generated/api";
 import { Id } from "@/convex/_generated/dataModel";
 
 export function AdminPanel() {
-  const me = useQuery(api.users.me);
-  const loans = useQuery(api.loans.listAllForAdmin);
+  const { isAuthenticated } = useConvexAuth();
+  const me = useQuery(api.users.me, isAuthenticated ? {} : "skip");
+  const loans = useQuery(
+    api.loans.listAllForAdmin,
+    isAuthenticated && me?.role === "admin" ? {} : "skip",
+  );
   const adminRemove = useMutation(api.tools.adminRemove);
   const markTrusted = useMutation(api.users.markTrusted);
 

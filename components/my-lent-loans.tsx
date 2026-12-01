@@ -1,12 +1,13 @@
 "use client";
 
-import { useMutation, useQuery } from "convex/react";
+import { useConvexAuth, useMutation, useQuery } from "convex/react";
 import { api } from "@/convex/_generated/api";
 import { Id } from "@/convex/_generated/dataModel";
 import { ReminderStrip } from "./reminder-strip";
 
 export function MyLentLoans() {
-  const data = useQuery(api.loans.listMine);
+  const { isAuthenticated } = useConvexAuth();
+  const data = useQuery(api.loans.listMine, isAuthenticated ? {} : "skip");
   const markReturned = useMutation(api.loans.markReturned);
   if (data === undefined) return <p className="text-sm text-zinc-500">Loading...</p>;
   if (data.lent.length === 0) return <p className="text-sm text-zinc-500">No active loans.</p>;

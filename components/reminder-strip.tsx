@@ -1,6 +1,6 @@
 "use client";
 
-import { useQuery } from "convex/react";
+import { useConvexAuth, useQuery } from "convex/react";
 import { api } from "@/convex/_generated/api";
 import { Id } from "@/convex/_generated/dataModel";
 
@@ -19,7 +19,8 @@ function timeAgo(ms: number): string {
 }
 
 export function ReminderStrip({ loanId }: Props) {
-  const rows = useQuery(api.loans.recentReminders, { loanId });
+  const { isAuthenticated } = useConvexAuth();
+  const rows = useQuery(api.loans.recentReminders, isAuthenticated ? { loanId } : "skip");
   if (!rows || rows.length === 0) return null;
   const last = rows[0];
   return (

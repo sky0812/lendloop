@@ -1,14 +1,15 @@
 "use client";
 
 import { useState } from "react";
-import { useQuery } from "convex/react";
+import { useConvexAuth, useQuery } from "convex/react";
 import { api } from "@/convex/_generated/api";
 import { BorrowDialog } from "./borrow-dialog";
 
 type Props = { category?: string };
 
 export function BrowseList({ category }: Props) {
-  const tools = useQuery(api.tools.listWithAvailability, { category });
+  const { isAuthenticated } = useConvexAuth();
+  const tools = useQuery(api.tools.listWithAvailability, isAuthenticated ? { category } : "skip");
   const [selected, setSelected] = useState<string | null>(null);
   if (tools === undefined) return <p className="text-sm text-zinc-500">Loading...</p>;
   if (tools.length === 0) return <p className="text-sm text-zinc-500">Nothing in this category.</p>;

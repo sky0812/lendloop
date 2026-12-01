@@ -1,6 +1,6 @@
 "use client";
 
-import { useMutation, useQuery } from "convex/react";
+import { useConvexAuth, useMutation, useQuery } from "convex/react";
 import { api } from "@/convex/_generated/api";
 import { Id } from "@/convex/_generated/dataModel";
 
@@ -12,7 +12,8 @@ const STATUS_COLORS: Record<string, string> = {
 };
 
 export function IncomingRequests() {
-  const rows = useQuery(api.requests.listIncoming, {});
+  const { isAuthenticated } = useConvexAuth();
+  const rows = useQuery(api.requests.listIncoming, isAuthenticated ? {} : "skip");
   const approve = useMutation(api.requests.approve);
   const decline = useMutation(api.requests.decline);
   if (rows === undefined) return <p className="text-sm text-zinc-500">Loading...</p>;

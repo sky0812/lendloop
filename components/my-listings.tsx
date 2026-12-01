@@ -1,11 +1,12 @@
 "use client";
 
-import { useMutation, useQuery } from "convex/react";
+import { useConvexAuth, useMutation, useQuery } from "convex/react";
 import { api } from "@/convex/_generated/api";
 import { Id } from "@/convex/_generated/dataModel";
 
 export function MyListings() {
-  const tools = useQuery(api.tools.myListings);
+  const { isAuthenticated } = useConvexAuth();
+  const tools = useQuery(api.tools.myListings, isAuthenticated ? {} : "skip");
   const remove = useMutation(api.tools.remove);
   if (tools === undefined) return <p className="text-sm text-zinc-500">Loading...</p>;
   if (tools.length === 0) {
