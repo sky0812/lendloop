@@ -14,6 +14,7 @@ import type * as loans from "../loans.js";
 import type * as notify from "../notify.js";
 import type * as requests from "../requests.js";
 import type * as requestsInternal from "../requestsInternal.js";
+import type * as seed from "../seed.js";
 import type * as tools from "../tools.js";
 import type * as users from "../users.js";
 
@@ -30,6 +31,7 @@ declare const fullApi: ApiFromModules<{
   notify: typeof notify;
   requests: typeof requests;
   requestsInternal: typeof requestsInternal;
+  seed: typeof seed;
   tools: typeof tools;
   users: typeof users;
 }>;
