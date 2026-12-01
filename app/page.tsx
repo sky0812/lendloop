@@ -1,7 +1,7 @@
-import Link from "next/link";
 import { preloadQuery } from "convex/nextjs";
 import { api } from "@/convex/_generated/api";
 import { PublicToolList } from "@/components/public-tool-list";
+import { LandingCta } from "@/components/landing-cta";
 
 export default async function Home() {
   const preloaded = await preloadQuery(api.tools.listPublic, {});
@@ -10,14 +10,7 @@ export default async function Home() {
       <section className="flex flex-col gap-3">
         <h1 className="text-3xl font-semibold tracking-tight">LendLoop</h1>
         <p className="text-lg text-zinc-600">Borrow what you need. Lend what you don&apos;t.</p>
-        <div>
-          <Link
-            href="/sign-in"
-            className="inline-block rounded-md bg-zinc-900 text-white px-4 py-2 text-sm hover:bg-zinc-700"
-          >
-            Sign in to lend or borrow
-          </Link>
-        </div>
+        <LandingCta />
       </section>
 
       <section className="flex flex-col gap-3">
