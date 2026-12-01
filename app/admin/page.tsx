@@ -3,11 +3,12 @@ import { AdminPanel } from "@/components/admin-panel";
 export default function Page() {
   return (
     <div className="flex flex-col gap-6">
-      <h1 className="text-2xl font-semibold">Admin</h1>
-      <p className="text-sm text-zinc-500">
-        Visible to all signed-in users. All actions are rejected by Convex unless your role is admin.
-        To grant admin, open the Convex dashboard and set users.role = &quot;admin&quot;.
-      </p>
+      <div>
+        <h1 className="text-2xl font-semibold tracking-tight">Admin</h1>
+        <p className="text-sm text-stone-500 mt-1">
+          Role check is server-side. Non-admin users see an empty-state and cannot perform admin actions.
+        </p>
+      </div>
       <AdminPanel />
     </div>
   );

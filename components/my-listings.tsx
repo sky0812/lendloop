@@ -1,19 +1,34 @@
 "use client";
 
+import Link from "next/link";
 import { useConvexAuth, useMutation, useQuery } from "convex/react";
+import { Hammer, Plus, Trash2 } from "lucide-react";
 import { api } from "@/convex/_generated/api";
 import { Id } from "@/convex/_generated/dataModel";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Empty } from "@/components/ui/empty";
+import { ListSkeleton } from "@/components/ui/skeleton";
 
 export function MyListings() {
   const { isAuthenticated } = useConvexAuth();
   const tools = useQuery(api.tools.myListings, isAuthenticated ? {} : "skip");
   const remove = useMutation(api.tools.remove);
-  if (tools === undefined) return <p className="text-sm text-zinc-500">Loading...</p>;
+  if (tools === undefined) return <ListSkeleton />;
   if (tools.length === 0) {
     return (
-      <p className="text-sm text-zinc-500">
-        You have not listed any tools yet. Add one on the Browse page.
-      </p>
+      <Empty
+        icon={<Hammer className="size-6" />}
+        title="You have not listed anything yet"
+        hint="Share a tool from your garage. Takes 10 seconds."
+        action={
+          <Link href="/listings/new">
+            <Button>
+              <Plus className="size-4" /> List a tool
+            </Button>
+          </Link>
+        }
+      />
     );
   }
   return (
@@ -21,29 +36,32 @@ export function MyListings() {
       {tools.map((t) => (
         <li
           key={t._id}
-          className="rounded-md border border-zinc-200 bg-white p-4 flex flex-col gap-1"
+          className="rounded-xl border border-stone-200 bg-white p-4 flex items-start justify-between gap-3"
         >
-          <div className="flex items-start justify-between gap-2">
-            <div>
-              <div className="font-medium">{t.name}</div>
-              <div className="text-xs text-zinc-500 uppercase">{t.category}</div>
+          <div className="flex-1 min-w-0">
+            <div className="flex items-center gap-2 flex-wrap">
+              <div className="font-medium text-stone-900">{t.name}</div>
+              <Badge tone="muted">{t.category}</Badge>
+              <Badge tone="muted">{t.condition}</Badge>
             </div>
-            <button
-              onClick={async () => {
-                if (!confirm(`Delete "${t.name}"?`)) return;
-                try {
-                  await remove({ toolId: t._id as Id<"tools"> });
-                } catch (e) {
-                  alert(e instanceof Error ? e.message : String(e));
-                }
-              }}
-              className="text-xs text-red-600 hover:underline"
-            >
-              delete
-            </button>
+            {t.description ? (
+              <p className="text-sm text-stone-600 mt-1 line-clamp-2">{t.description}</p>
+            ) : null}
           </div>
-          <div className="text-xs text-zinc-500">condition: {t.condition}</div>
-          <p className="text-sm text-zinc-700">{t.description}</p>
+          <Button
+            variant="danger"
+            size="sm"
+            onClick={async () => {
+              if (!confirm(`Delete "${t.name}"?`)) return;
+              try {
+                await remove({ toolId: t._id as Id<"tools"> });
+              } catch (e) {
+                alert(e instanceof Error ? e.message : String(e));
+              }
+            }}
+          >
+            <Trash2 className="size-4" /> delete
+          </Button>
         </li>
       ))}
     </ul>

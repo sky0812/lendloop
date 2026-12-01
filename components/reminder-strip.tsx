@@ -1,6 +1,7 @@
 "use client";
 
 import { useConvexAuth, useQuery } from "convex/react";
+import { Bell } from "lucide-react";
 import { api } from "@/convex/_generated/api";
 import { Id } from "@/convex/_generated/dataModel";
 
@@ -24,8 +25,9 @@ export function ReminderStrip({ loanId }: Props) {
   if (!rows || rows.length === 0) return null;
   const last = rows[0];
   return (
-    <div className="text-xs text-zinc-500">
-      Reminder {last.status} via {last.channel} {timeAgo(last.createdAt)}
+    <div className="inline-flex items-center gap-1.5 text-xs text-stone-500 border-t border-stone-100 pt-2 -mt-1">
+      <Bell className="size-3.5" />
+      Reminder {last.status} via {last.channel} · {timeAgo(last.createdAt)}
     </div>
   );
 }

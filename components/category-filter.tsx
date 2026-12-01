@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
+import { cn } from "@/lib/cn";
 
 const CATEGORIES = [
   "power tools",
@@ -24,24 +25,20 @@ export function CategoryFilter() {
     const s = q.toString();
     return s ? `${pathname}?${s}` : pathname;
   };
+  const chip = (isActive: boolean) =>
+    cn(
+      "rounded-full border px-3 py-1 text-xs transition",
+      isActive
+        ? "bg-stone-900 border-stone-900 text-white"
+        : "bg-white border-stone-200 text-stone-700 hover:border-stone-300",
+    );
   return (
-    <div className="flex flex-wrap gap-2 text-xs">
-      <Link
-        href={build(null)}
-        className={`rounded-full px-3 py-1 border ${
-          !active ? "bg-zinc-900 text-white border-zinc-900" : "bg-white border-zinc-200 text-zinc-700"
-        }`}
-      >
+    <div className="flex flex-wrap gap-2">
+      <Link href={build(null)} className={chip(!active)}>
         all
       </Link>
       {CATEGORIES.map((c) => (
-        <Link
-          key={c}
-          href={build(c)}
-          className={`rounded-full px-3 py-1 border ${
-            active === c ? "bg-zinc-900 text-white border-zinc-900" : "bg-white border-zinc-200 text-zinc-700"
-          }`}
-        >
+        <Link key={c} href={build(c)} className={chip(active === c)}>
           {c}
         </Link>
       ))}

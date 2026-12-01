@@ -2,36 +2,41 @@
 
 import Link from "next/link";
 import { useAuth } from "@clerk/nextjs";
+import { ArrowRight, Plus } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { Skeleton } from "@/components/ui/skeleton";
 
 export function LandingCta() {
   const { isSignedIn, isLoaded } = useAuth();
   if (!isLoaded) {
-    return <div className="h-10" aria-hidden />;
+    return <Skeleton className="h-10 w-48" />;
   }
   if (isSignedIn) {
     return (
-      <div className="flex gap-3">
-        <Link
-          href="/listings"
-          className="inline-block rounded-md bg-zinc-900 text-white px-4 py-2 text-sm hover:bg-zinc-700"
-        >
-          Browse tools
+      <div className="flex flex-wrap gap-3">
+        <Link href="/listings">
+          <Button>
+            Browse tools <ArrowRight className="size-4" />
+          </Button>
         </Link>
-        <Link
-          href="/listings/new"
-          className="inline-block rounded-md border border-zinc-300 bg-white px-4 py-2 text-sm hover:bg-zinc-100"
-        >
-          List a tool
+        <Link href="/listings/new">
+          <Button variant="secondary">
+            <Plus className="size-4" /> List a tool
+          </Button>
         </Link>
       </div>
     );
   }
   return (
-    <Link
-      href="/sign-in"
-      className="inline-block rounded-md bg-zinc-900 text-white px-4 py-2 text-sm hover:bg-zinc-700"
-    >
-      Sign in to lend or borrow
-    </Link>
+    <div className="flex flex-wrap gap-3">
+      <Link href="/sign-in">
+        <Button>
+          Sign in to lend or borrow <ArrowRight className="size-4" />
+        </Button>
+      </Link>
+      <Link href="/listings">
+        <Button variant="secondary">See what&apos;s available</Button>
+      </Link>
+    </div>
   );
 }
