@@ -1,0 +1,141 @@
+{
+  "name": "LendLoop - Overdue Reminders",
+  "nodes": [
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "cronExpression",
+              "expression": "0 9 * * *"
+            }
+          ]
+        }
+      },
+      "id": "cron-1",
+      "name": "Daily 09:00",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [0, 0]
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "language": "javaScript",
+        "jsCode": "const crypto = require('crypto');\nconst secret = $env.LENDLOOP_WEBHOOK_SECRET;\nconst convexHttpUrl = $env.CONVEX_HTTP_URL;\nif (!secret || !convexHttpUrl) throw new Error('missing LENDLOOP_WEBHOOK_SECRET or CONVEX_HTTP_URL');\nconst today = new Date().toISOString().slice(0, 10);\nconst body = JSON.stringify({ today });\nconst timestamp = Math.floor(Date.now() / 1000).toString();\nconst signature = crypto.createHmac('sha256', secret).update(`${timestamp}.${body}`).digest('hex');\nreturn [{ json: { url: `${convexHttpUrl}/r/overdue`, body, signature, timestamp, today } }];"
+      },
+      "id": "sign-overdue",
+      "name": "Sign overdue request",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [220, 0]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $json.url }}",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            { "name": "content-type", "value": "application/json" },
+            { "name": "x-lendloop-signature", "value": "={{ $json.signature }}" },
+            { "name": "x-lendloop-timestamp", "value": "={{ $json.timestamp }}" }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "string",
+        "body": "={{ $json.body }}",
+        "options": {
+          "retry": {
+            "enabled": true,
+            "maxTries": 3,
+            "waitBetweenTries": 2000
+          }
+        }
+      },
+      "id": "fetch-overdue",
+      "name": "Fetch overdue",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [440, 0]
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "language": "javaScript",
+        "jsCode": "const resp = $input.first().json;\nconst today = resp.today;\nconst items = (resp.loans ?? []).map((l) => ({ json: { ...l, today } }));\nif (items.length === 0) return [];\nreturn items;"
+      },
+      "id": "fanout",
+      "name": "Fan out overdue",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [660, 0]
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForEachItem",
+        "language": "javaScript",
+        "jsCode": "const loan = $json;\nconst message = `[lendloop reminder mock]\\nto: ${loan.borrowerEmail ?? '(no email)'}\\nsubject: Return \"${loan.toolName}\" - ${loan.daysOverdue} day(s) overdue\\nbody: Hi ${loan.borrowerName ?? 'neighbor'}, your loan ended on ${loan.endDate}. Please arrange a return.`;\nconsole.log(message);\nreturn { json: { ...loan, channel: 'log', dateKey: loan.today, status: 'sent', detail: `overdue ${loan.daysOverdue}d` } };"
+      },
+      "id": "send-1",
+      "name": "Send reminder (mock)",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [880, 0]
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForEachItem",
+        "language": "javaScript",
+        "jsCode": "const crypto = require('crypto');\nconst secret = $env.LENDLOOP_WEBHOOK_SECRET;\nconst convexHttpUrl = $env.CONVEX_HTTP_URL;\nconst row = $json;\nconst body = JSON.stringify({ loanId: row.loanId, dateKey: row.dateKey, channel: row.channel, status: row.status, detail: row.detail });\nconst timestamp = Math.floor(Date.now() / 1000).toString();\nconst signature = crypto.createHmac('sha256', secret).update(`${timestamp}.${body}`).digest('hex');\nreturn { json: { url: `${convexHttpUrl}/r/reminder-sent`, body, signature, timestamp } };"
+      },
+      "id": "sign-writeback",
+      "name": "Sign write-back",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [1100, 0]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $json.url }}",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            { "name": "content-type", "value": "application/json" },
+            { "name": "x-lendloop-signature", "value": "={{ $json.signature }}" },
+            { "name": "x-lendloop-timestamp", "value": "={{ $json.timestamp }}" }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "string",
+        "body": "={{ $json.body }}",
+        "options": {
+          "retry": {
+            "enabled": true,
+            "maxTries": 3,
+            "waitBetweenTries": 2000
+          }
+        }
+      },
+      "id": "writeback",
+      "name": "Write back reminder log",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [1320, 0]
+    }
+  ],
+  "connections": {
+    "Daily 09:00": { "main": [[{ "node": "Sign overdue request", "type": "main", "index": 0 }]] },
+    "Sign overdue request": { "main": [[{ "node": "Fetch overdue", "type": "main", "index": 0 }]] },
+    "Fetch overdue": { "main": [[{ "node": "Fan out overdue", "type": "main", "index": 0 }]] },
+    "Fan out overdue": { "main": [[{ "node": "Send reminder (mock)", "type": "main", "index": 0 }]] },
+    "Send reminder (mock)": { "main": [[{ "node": "Sign write-back", "type": "main", "index": 0 }]] },
+    "Sign write-back": { "main": [[{ "node": "Write back reminder log", "type": "main", "index": 0 }]] }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "errorWorkflow": "LendLoop - Errors"
+  },
+  "pinData": {}
+}
