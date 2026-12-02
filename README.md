@@ -6,6 +6,8 @@ Stack: Next.js (App Router) + Clerk + Convex + n8n, all TypeScript.
 
 ## Status (2026-12-02)
 
+> **TODO before sending to Fluence:** test the whole app properly tomorrow (2026-12-03). Full click-through, every page, both roles. Do not send the email until the checklist at the bottom of this section is green.
+
 Build is done. Everything is on `main`, nothing pending in code.
 
 What's shipped:
