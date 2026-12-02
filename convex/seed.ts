@@ -1,3 +1,4 @@
+import { v } from "convex/values";
 import { internalMutation } from "./_generated/server";
 import { Doc, Id } from "./_generated/dataModel";
 
@@ -8,8 +9,8 @@ function daysFromNow(n: number): string {
 }
 
 export const run = internalMutation({
-  args: {},
-  handler: async (ctx) => {
+  args: { clerkIds: v.optional(v.record(v.string(), v.string())) },
+  handler: async (ctx, { clerkIds }) => {
     const admin = await ctx.db
       .query("users")
       .filter((q) => q.eq(q.field("role"), "admin"))
@@ -25,16 +26,17 @@ export const run = internalMutation({
     for (const r of await ctx.db.query("requests").collect()) await ctx.db.delete(r._id);
     for (const l of await ctx.db.query("loans").collect()) await ctx.db.delete(l._id);
     for (const r of await ctx.db.query("reminderLog").collect()) await ctx.db.delete(r._id);
+    for (const a of await ctx.db.query("auditLog").collect()) await ctx.db.delete(a._id);
 
     const neighbors: Record<string, Id<"users">> = {};
     const seedUsers = [
-      { key: "anna", name: "Anna Kowalska", email: "anna.seed@lendloop.local", trusted: true },
-      { key: "bartek", name: "Bartek Nowak", email: "bartek.seed@lendloop.local", trusted: false },
-      { key: "celina", name: "Celina Lis", email: "celina.seed@lendloop.local", trusted: false },
+      { key: "anna", name: "Anna Kowalska", email: "anna+clerk_test@example.com", trusted: true },
+      { key: "bartek", name: "Bartek Nowak", email: "bartek+clerk_test@example.com", trusted: false },
+      { key: "celina", name: "Celina Lis", email: "celina+clerk_test@example.com", trusted: false },
     ];
     for (const u of seedUsers) {
       neighbors[u.key] = await ctx.db.insert("users", {
-        clerkId: `seed_${u.key}`,
+        clerkId: clerkIds?.[u.key] ?? `seed_${u.key}`,
         email: u.email,
         name: u.name,
         role: "user",

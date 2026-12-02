@@ -2,27 +2,25 @@ import { v } from "convex/values";
 import { internalQuery } from "./_generated/server";
 
 export const getDetail = internalQuery({
-  args: { requestId: v.id("requests") },
-  handler: async (ctx, { requestId }) => {
+  args: {
+    requestId: v.id("requests"),
+    event: v.union(v.literal("created"), v.literal("approved"), v.literal("declined")),
+  },
+  handler: async (ctx, { requestId, event }) => {
     const req = await ctx.db.get(requestId);
     if (!req) return null;
-    const [tool, borrower, lender] = await Promise.all([
+    const [tool, recipient] = await Promise.all([
       ctx.db.get(req.toolId),
-      ctx.db.get(req.borrowerUserId),
-      ctx.db.get(req.lenderUserId),
+      ctx.db.get(event === "created" ? req.lenderUserId : req.borrowerUserId),
     ]);
     return {
       requestId: req._id,
+      event,
       status: req.status,
       startDate: req.startDate,
       endDate: req.endDate,
-      tool: tool ? { id: tool._id, name: tool.name, category: tool.category } : null,
-      borrower: borrower
-        ? { id: borrower._id, name: borrower.name ?? null, email: borrower.email ?? null }
-        : null,
-      lender: lender
-        ? { id: lender._id, name: lender.name ?? null, email: lender.email ?? null }
-        : null,
+      toolName: tool?.name ?? null,
+      recipientEmail: recipient?.email ?? null,
     };
   },
 });

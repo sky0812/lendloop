@@ -14,6 +14,7 @@ export const sendRequestNotification = internalAction({
       console.warn("notify: missing N8N_REQUEST_WEBHOOK_URL or LENDLOOP_WEBHOOK_SECRET, skipping");
       return { skipped: true };
     }
+    const correlationId = crypto.randomUUID();
     const body = JSON.stringify({ requestId, event });
     const timestamp = Math.floor(Date.now() / 1000).toString();
     const signature = await sign(body, secret, timestamp);
@@ -23,13 +24,15 @@ export const sendRequestNotification = internalAction({
         "content-type": "application/json",
         "x-lendloop-signature": signature,
         "x-lendloop-timestamp": timestamp,
+        "x-lendloop-correlation-id": correlationId,
       },
       body,
     });
+    console.log(JSON.stringify({ msg: "notify", correlationId, requestId, event, status: res.status }));
     if (!res.ok) {
       const text = await res.text().catch(() => "");
-      throw new Error(`n8n webhook failed: ${res.status} ${text}`);
+      throw new Error(`n8n webhook failed: ${res.status} ${text} (correlation ${correlationId})`);
     }
-    return { ok: true };
+    return { ok: true, correlationId };
   },
 });

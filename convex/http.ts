@@ -11,8 +11,14 @@ async function readAndVerify(req: Request): Promise<{ body: string; ok: true } |
   const body = await req.text();
   const signature = req.headers.get("x-lendloop-signature");
   const timestamp = req.headers.get("x-lendloop-timestamp");
+  const correlationId = req.headers.get("x-lendloop-correlation-id");
+  const path = new URL(req.url).pathname;
   const result = await verify({ body, signature, timestamp, secret });
-  if (!result.ok) return { ok: false, status: 401, reason: result.reason };
+  if (!result.ok) {
+    console.warn(JSON.stringify({ msg: "webhook rejected", path, reason: result.reason, correlationId }));
+    return { ok: false, status: 401, reason: result.reason };
+  }
+  console.log(JSON.stringify({ msg: "webhook accepted", path, correlationId }));
   return { ok: true, body };
 }
 
@@ -47,15 +53,19 @@ http.route({
   handler: httpAction(async (ctx, req) => {
     const r = await readAndVerify(req);
     if (!r.ok) return jsonResponse({ error: r.reason }, r.status);
-    let payload: { requestId?: string };
+    let payload: { requestId?: string; event?: string };
     try {
       payload = JSON.parse(r.body);
     } catch {
       return jsonResponse({ error: "bad json" }, 400);
     }
     if (!payload.requestId) return jsonResponse({ error: "requestId required" }, 400);
+    if (payload.event !== "created" && payload.event !== "approved" && payload.event !== "declined") {
+      return jsonResponse({ error: "event must be created, approved or declined" }, 400);
+    }
     const detail = await ctx.runQuery(internal.requestsInternal.getDetail, {
       requestId: payload.requestId as any,
+      event: payload.event,
     });
     if (!detail) return jsonResponse({ error: "not found" }, 404);
     return jsonResponse(detail);

@@ -76,4 +76,12 @@ export default defineSchema({
     detail: v.optional(v.string()),
     createdAt: v.number(),
   }).index("by_loan_date", ["loanId", "dateKey"]),
+
+  auditLog: defineTable({
+    actorUserId: v.optional(v.id("users")),
+    action: v.string(),
+    targetId: v.string(),
+    detail: v.optional(v.string()),
+    createdAt: v.number(),
+  }),
 });

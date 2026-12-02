@@ -9,6 +9,7 @@
  */
 
 import type * as _hmac from "../_hmac.js";
+import type * as audit from "../audit.js";
 import type * as http from "../http.js";
 import type * as loans from "../loans.js";
 import type * as notify from "../notify.js";
@@ -26,6 +27,7 @@ import type {
 
 declare const fullApi: ApiFromModules<{
   _hmac: typeof _hmac;
+  audit: typeof audit;
   http: typeof http;
   loans: typeof loans;
   notify: typeof notify;

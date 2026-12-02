@@ -55,7 +55,7 @@ export function AdminPanel() {
                 onClick={async () => {
                   if (!confirm(`Admin-delete "${l.tool?.name}"?`)) return;
                   try {
-                    await adminRemove({ toolId: l.tool._id as Id<"tools"> });
+                    await adminRemove({ toolId: l.tool!._id as Id<"tools"> });
                   } catch (e) {
                     alert(e instanceof Error ? e.message : String(e));
                   }

@@ -1,6 +1,11 @@
 import { v } from "convex/values";
 import { mutation, query, QueryCtx, MutationCtx } from "./_generated/server";
 import { Doc, Id } from "./_generated/dataModel";
+import { audit } from "./audit";
+
+export function publicUser(user: Doc<"users"> | null) {
+  return user ? { _id: user._id, name: user.name ?? null, trusted: user.trusted } : null;
+}
 
 export async function requireUser(ctx: QueryCtx | MutationCtx): Promise<Doc<"users">> {
   const identity = await ctx.auth.getUserIdentity();
@@ -57,7 +62,8 @@ export const me = query({
 export const markTrusted = mutation({
   args: { userId: v.id("users"), trusted: v.boolean() },
   handler: async (ctx, { userId, trusted }) => {
-    await requireAdmin(ctx);
+    const admin = await requireAdmin(ctx);
     await ctx.db.patch(userId, { trusted });
+    await audit(ctx, admin._id, trusted ? "user.trusted" : "user.untrusted", userId);
   },
 });

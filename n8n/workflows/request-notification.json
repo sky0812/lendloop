@@ -1,5 +1,7 @@
 {
+  "id": "LendLoopRequest1",
   "name": "LendLoop - Request Notification",
+  "active": false,
   "nodes": [
     {
       "parameters": {
@@ -21,7 +23,7 @@
       "parameters": {
         "mode": "runOnceForAllItems",
         "language": "javaScript",
-        "jsCode": "const crypto = require('crypto');\nconst item = $input.first();\nconst headers = item.json.headers || {};\nconst signature = headers['x-lendloop-signature'];\nconst timestamp = headers['x-lendloop-timestamp'];\nconst secret = $env.LENDLOOP_WEBHOOK_SECRET;\nif (!secret) throw new Error('missing LENDLOOP_WEBHOOK_SECRET');\nif (!signature || !timestamp) throw new Error('missing signature or timestamp header');\nconst nowSec = Math.floor(Date.now() / 1000);\nconst ts = Number.parseInt(timestamp, 10);\nif (!Number.isFinite(ts) || Math.abs(nowSec - ts) > 300) throw new Error('timestamp outside tolerance');\nconst rawBody = item.binary && item.binary.data ? Buffer.from(item.binary.data.data, 'base64').toString('utf8') : JSON.stringify(item.json.body ?? {});\nconst expected = crypto.createHmac('sha256', secret).update(`${timestamp}.${rawBody}`).digest('hex');\nconst a = Buffer.from(expected, 'hex');\nconst b = Buffer.from(signature, 'hex');\nif (a.length !== b.length || !crypto.timingSafeEqual(a, b)) throw new Error('signature mismatch');\nlet payload;\ntry { payload = JSON.parse(rawBody); } catch { throw new Error('bad json body'); }\nreturn [{ json: payload }];"
+        "jsCode": "const crypto = require('crypto');\nconst item = $input.first();\nconst headers = item.json.headers || {};\nconst signature = headers['x-lendloop-signature'];\nconst timestamp = headers['x-lendloop-timestamp'];\nconst secret = $env.LENDLOOP_WEBHOOK_SECRET;\nif (!secret) throw new Error('missing LENDLOOP_WEBHOOK_SECRET');\nif (!signature || !timestamp) throw new Error('missing signature or timestamp header');\nconst nowSec = Math.floor(Date.now() / 1000);\nconst ts = Number.parseInt(timestamp, 10);\nif (!Number.isFinite(ts) || Math.abs(nowSec - ts) > 300) throw new Error('timestamp outside tolerance');\nconst rawBody = item.binary && item.binary.data ? Buffer.from(item.binary.data.data, 'base64').toString('utf8') : JSON.stringify(item.json.body ?? {});\nconst expected = crypto.createHmac('sha256', secret).update(`${timestamp}.${rawBody}`).digest('hex');\nconst a = Buffer.from(expected, 'hex');\nconst b = Buffer.from(signature, 'hex');\nif (a.length !== b.length || !crypto.timingSafeEqual(a, b)) throw new Error('signature mismatch');\nlet payload;\ntry { payload = JSON.parse(rawBody); } catch { throw new Error('bad json body'); }\nconst correlationId = headers['x-lendloop-correlation-id'] || `n8n-${$execution.id}`;\nreturn [{ json: { requestId: payload.requestId, event: payload.event, correlationId } }];"
       },
       "id": "verify-1",
       "name": "Verify HMAC",
@@ -33,7 +35,7 @@
       "parameters": {
         "mode": "runOnceForAllItems",
         "language": "javaScript",
-        "jsCode": "const crypto = require('crypto');\nconst secret = $env.LENDLOOP_WEBHOOK_SECRET;\nconst convexHttpUrl = $env.CONVEX_HTTP_URL;\nif (!secret || !convexHttpUrl) throw new Error('missing LENDLOOP_WEBHOOK_SECRET or CONVEX_HTTP_URL');\nconst payload = $input.first().json;\nconst body = JSON.stringify({ requestId: payload.requestId });\nconst timestamp = Math.floor(Date.now() / 1000).toString();\nconst signature = crypto.createHmac('sha256', secret).update(`${timestamp}.${body}`).digest('hex');\nreturn [{ json: { url: `${convexHttpUrl}/r/request`, body, signature, timestamp, event: payload.event } }];"
+        "jsCode": "const crypto = require('crypto');\nconst secret = $env.LENDLOOP_WEBHOOK_SECRET;\nconst convexHttpUrl = $env.CONVEX_HTTP_URL;\nif (!secret || !convexHttpUrl) throw new Error('missing LENDLOOP_WEBHOOK_SECRET or CONVEX_HTTP_URL');\nconst payload = $input.first().json;\nconst body = JSON.stringify({ requestId: payload.requestId, event: payload.event });\nconst timestamp = Math.floor(Date.now() / 1000).toString();\nconst signature = crypto.createHmac('sha256', secret).update(`${timestamp}.${body}`).digest('hex');\nreturn [{ json: { url: `${convexHttpUrl}/r/request`, body, signature, timestamp, event: payload.event, correlationId: payload.correlationId } }];"
       },
       "id": "sign-1",
       "name": "Sign fetch",
@@ -59,31 +61,33 @@
             {
               "name": "x-lendloop-timestamp",
               "value": "={{ $json.timestamp }}"
+            },
+            {
+              "name": "x-lendloop-correlation-id",
+              "value": "={{ $json.correlationId }}"
             }
           ]
         },
         "sendBody": true,
-        "specifyBody": "string",
+        "contentType": "raw",
+        "rawContentType": "application/json",
         "body": "={{ $json.body }}",
-        "options": {
-          "retry": {
-            "enabled": true,
-            "maxTries": 3,
-            "waitBetweenTries": 2000
-          }
-        }
+        "options": {}
       },
       "id": "fetch-1",
       "name": "Fetch request detail",
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000,
       "position": [660, 0]
     },
     {
       "parameters": {
         "mode": "runOnceForAllItems",
         "language": "javaScript",
-        "jsCode": "const detail = $input.first().json;\nconst sign = $('Sign fetch').first().json;\nconst event = sign.event;\nconst subjectMap = {\n  created: `New borrow request for ${detail.tool?.name ?? 'your tool'}`,\n  approved: `Your borrow request was approved`,\n  declined: `Your borrow request was declined`,\n};\nconst recipient = event === 'created' ? detail.lender : detail.borrower;\nconst message = `[lendloop mock notification]\\nto: ${recipient?.email ?? '(no email on file)'}\\nsubject: ${subjectMap[event] ?? event}\\ntool: ${detail.tool?.name}\\nwindow: ${detail.startDate} to ${detail.endDate}`;\nconsole.log(message);\nreturn [{ json: { delivered: true, channel: 'log', recipientEmail: recipient?.email ?? null, event, requestId: detail.requestId } }];"
+        "jsCode": "const detail = $input.first().json;\nconst sign = $('Sign fetch').first().json;\nconst subjectMap = {\n  created: `New borrow request for ${detail.toolName ?? 'your tool'}`,\n  approved: `Your borrow request was approved`,\n  declined: `Your borrow request was declined`,\n};\nconst to = detail.recipientEmail ? detail.recipientEmail.replace(/^(.)[^@]*(@.*)$/, '$1***$2') : '(no email on file)';\nconsole.log(`[lendloop mock notification] correlation=${sign.correlationId} to=${to} subject=\"${subjectMap[detail.event] ?? detail.event}\" tool=\"${detail.toolName}\" window=${detail.startDate}..${detail.endDate}`);\nreturn [{ json: { delivered: true, channel: 'log', to, event: detail.event, requestId: detail.requestId, correlationId: sign.correlationId } }];"
       },
       "id": "deliver-1",
       "name": "Deliver notification",
@@ -112,7 +116,7 @@
   },
   "settings": {
     "executionOrder": "v1",
-    "errorWorkflow": "LendLoop - Errors"
+    "errorWorkflow": "LendLoopErrors01"
   },
   "pinData": {}
 }

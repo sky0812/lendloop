@@ -1,4 +1,5 @@
 import { AdminPanel } from "@/components/admin-panel";
+import { AuditLog } from "@/components/audit-log";
 
 export default function Page() {
   return (
@@ -10,6 +11,7 @@ export default function Page() {
         </p>
       </div>
       <AdminPanel />
+      <AuditLog />
     </div>
   );
 }

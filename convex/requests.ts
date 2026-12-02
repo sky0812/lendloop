@@ -1,7 +1,8 @@
 import { v } from "convex/values";
 import { mutation, query, QueryCtx } from "./_generated/server";
 import { internal } from "./_generated/api";
-import { requireUser } from "./users";
+import { publicUser, requireUser } from "./users";
+import { audit } from "./audit";
 import { Doc } from "./_generated/dataModel";
 
 function parseDate(s: string): number {
@@ -35,6 +36,7 @@ export const create = mutation({
       status: "pending",
       createdAt: Date.now(),
     });
+    await audit(ctx, me._id, "request.created", requestId, `${startDate} to ${endDate}`);
     await ctx.scheduler.runAfter(0, internal.notify.sendRequestNotification, {
       requestId,
       event: "created",
@@ -82,8 +84,8 @@ async function hydrate(ctx: QueryCtx, rows: Doc<"requests">[]) {
     rows.map(async (r) => ({
       ...r,
       tool: await ctx.db.get(r.toolId),
-      borrower: await ctx.db.get(r.borrowerUserId),
-      lender: await ctx.db.get(r.lenderUserId),
+      borrower: publicUser(await ctx.db.get(r.borrowerUserId)),
+      lender: publicUser(await ctx.db.get(r.lenderUserId)),
     })),
   );
 }
@@ -113,6 +115,7 @@ export const approve = mutation({
       status: "active",
       createdAt: Date.now(),
     });
+    await audit(ctx, me._id, "request.approved", requestId, `loan ${loanId}`);
     await ctx.scheduler.runAfter(0, internal.notify.sendRequestNotification, {
       requestId,
       event: "approved",
@@ -130,6 +133,7 @@ export const decline = mutation({
     if (req.lenderUserId !== me._id) throw new Error("not your tool");
     if (req.status !== "pending") throw new Error("already decided");
     await ctx.db.patch(requestId, { status: "declined", decidedAt: Date.now() });
+    await audit(ctx, me._id, "request.declined", requestId);
     await ctx.scheduler.runAfter(0, internal.notify.sendRequestNotification, {
       requestId,
       event: "declined",
@@ -146,5 +150,6 @@ export const cancel = mutation({
     if (req.borrowerUserId !== me._id) throw new Error("not your request");
     if (req.status !== "pending") throw new Error("already decided");
     await ctx.db.patch(requestId, { status: "cancelled", decidedAt: Date.now() });
+    await audit(ctx, me._id, "request.cancelled", requestId);
   },
 });

@@ -1,6 +1,7 @@
 import { v } from "convex/values";
 import { mutation, query } from "./_generated/server";
 import { requireAdmin, requireUser } from "./users";
+import { audit } from "./audit";
 
 export const listPublic = query({
   args: { category: v.optional(v.string()) },
@@ -72,7 +73,7 @@ export const create = mutation({
     if (args.category.length > 40) throw new Error("category too long");
     if (args.condition.length > 40) throw new Error("condition too long");
     if (args.description.length > 500) throw new Error("description too long");
-    return await ctx.db.insert("tools", {
+    const toolId = await ctx.db.insert("tools", {
       ownerUserId: me._id,
       name,
       category: args.category,
@@ -80,6 +81,8 @@ export const create = mutation({
       description: args.description,
       createdAt: Date.now(),
     });
+    await audit(ctx, me._id, "tool.created", toolId, name);
+    return toolId;
   },
 });
 
@@ -97,6 +100,7 @@ export const update = mutation({
     if (!tool) throw new Error("tool not found");
     if (tool.ownerUserId !== me._id) throw new Error("not your tool");
     await ctx.db.patch(toolId, patch);
+    await audit(ctx, me._id, "tool.updated", toolId, Object.keys(patch).join(", "));
   },
 });
 
@@ -115,13 +119,16 @@ export const remove = mutation({
       .first();
     if (activeLoan) throw new Error("tool is currently lent out");
     await ctx.db.delete(toolId);
+    await audit(ctx, me._id, tool.ownerUserId === me._id ? "tool.deleted" : "tool.deleted_by_admin", toolId, tool.name);
   },
 });
 
 export const adminRemove = mutation({
   args: { toolId: v.id("tools") },
   handler: async (ctx, { toolId }) => {
-    await requireAdmin(ctx);
+    const admin = await requireAdmin(ctx);
+    const tool = await ctx.db.get(toolId);
+    if (!tool) return;
     const activeLoan = await ctx.db
       .query("loans")
       .withIndex("by_tool", (q) => q.eq("toolId", toolId))
@@ -129,5 +136,6 @@ export const adminRemove = mutation({
       .first();
     if (activeLoan) throw new Error("tool is currently lent out");
     await ctx.db.delete(toolId);
+    await audit(ctx, admin._id, "tool.deleted_by_admin", toolId, tool.name);
   },
 });

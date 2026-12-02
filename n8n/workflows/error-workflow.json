@@ -1,5 +1,7 @@
 {
+  "id": "LendLoopErrors01",
   "name": "LendLoop - Errors",
+  "active": false,
   "nodes": [
     {
       "parameters": {},
@@ -13,7 +15,7 @@
       "parameters": {
         "mode": "runOnceForAllItems",
         "language": "javaScript",
-        "jsCode": "const err = $input.first().json;\nconst msg = `[lendloop error] workflow=${err.workflow?.name} execution=${err.execution?.id} node=${err.execution?.error?.node?.name} message=${err.execution?.error?.message}`;\nconsole.error(msg);\nreturn [{ json: { logged: true, message: msg } }];"
+        "jsCode": "const err = $input.first().json;\nconst msg = `[lendloop error] workflow=${err.workflow?.name} execution=${err.execution?.id} node=${err.execution?.error?.node?.name} message=${err.execution?.error?.message}`;\nconsole.log(msg);\nreturn [{ json: { logged: true, message: msg } }];"
       },
       "id": "log-1",
       "name": "Log error",

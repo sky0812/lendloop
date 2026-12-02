@@ -1,7 +1,8 @@
 import { v } from "convex/values";
 import { mutation, query, internalQuery, internalMutation, QueryCtx } from "./_generated/server";
 import { Doc } from "./_generated/dataModel";
-import { requireAdmin, requireUser } from "./users";
+import { publicUser, requireAdmin, requireUser } from "./users";
+import { audit } from "./audit";
 
 export const listMine = query({
   args: {},
@@ -38,8 +39,8 @@ async function hydrate(ctx: QueryCtx, rows: Doc<"loans">[]) {
     rows.map(async (l) => ({
       ...l,
       tool: await ctx.db.get(l.toolId),
-      borrower: await ctx.db.get(l.borrowerUserId),
-      lender: await ctx.db.get(l.lenderUserId),
+      borrower: publicUser(await ctx.db.get(l.borrowerUserId)),
+      lender: publicUser(await ctx.db.get(l.lenderUserId)),
     })),
   );
 }
@@ -53,6 +54,7 @@ export const markReturned = mutation({
     if (loan.lenderUserId !== me._id && loan.borrowerUserId !== me._id) throw new Error("not your loan");
     if (loan.status === "returned") return;
     await ctx.db.patch(loanId, { status: "returned", returnedAt: Date.now() });
+    await audit(ctx, me._id, "loan.returned", loanId);
   },
 });
 
@@ -70,7 +72,6 @@ export const listOverdue = internalQuery({
       loanId: typeof overdue[number]["_id"];
       toolName: string;
       borrowerEmail: string | null;
-      borrowerName: string | null;
       endDate: string;
       daysOverdue: number;
     }>;
@@ -81,7 +82,6 @@ export const listOverdue = internalQuery({
         loanId: l._id,
         toolName: tool.name,
         borrowerEmail: borrower.email ?? null,
-        borrowerName: borrower.name ?? null,
         endDate: l.endDate,
         daysOverdue: Math.floor((todayMs - Date.parse(l.endDate + "T00:00:00Z")) / (1000 * 60 * 60 * 24)),
       });
@@ -104,6 +104,7 @@ export const recordReminder = internalMutation({
       .withIndex("by_loan_date", (q) => q.eq("loanId", args.loanId).eq("dateKey", args.dateKey))
       .unique();
     if (existing) {
+      await audit(ctx, null, "reminder.duplicate_ignored", args.loanId, args.dateKey);
       return { duplicated: true, id: existing._id };
     }
     const id = await ctx.db.insert("reminderLog", {
@@ -114,6 +115,7 @@ export const recordReminder = internalMutation({
       detail: args.detail,
       createdAt: Date.now(),
     });
+    await audit(ctx, null, `reminder.${args.status}`, args.loanId, args.dateKey);
     return { duplicated: false, id };
   },
 });

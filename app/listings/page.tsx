@@ -15,8 +15,8 @@ export default async function ListingsPage({ searchParams }: Props) {
           <h1 className="text-2xl font-semibold tracking-tight">Browse tools</h1>
           <p className="text-sm text-stone-500 mt-1">Everything your neighbors are willing to lend.</p>
         </div>
-        <Link href="/listings/new">
-          <Button>
+        <Link href="/listings/new" className="shrink-0">
+          <Button className="whitespace-nowrap">
             <Plus className="size-4" /> List a tool
           </Button>
         </Link>

@@ -1,5 +1,7 @@
 {
+  "id": "LendLoopOverdue1",
   "name": "LendLoop - Overdue Reminders",
+  "active": false,
   "nodes": [
     {
       "parameters": {
@@ -22,7 +24,7 @@
       "parameters": {
         "mode": "runOnceForAllItems",
         "language": "javaScript",
-        "jsCode": "const crypto = require('crypto');\nconst secret = $env.LENDLOOP_WEBHOOK_SECRET;\nconst convexHttpUrl = $env.CONVEX_HTTP_URL;\nif (!secret || !convexHttpUrl) throw new Error('missing LENDLOOP_WEBHOOK_SECRET or CONVEX_HTTP_URL');\nconst today = new Date().toISOString().slice(0, 10);\nconst body = JSON.stringify({ today });\nconst timestamp = Math.floor(Date.now() / 1000).toString();\nconst signature = crypto.createHmac('sha256', secret).update(`${timestamp}.${body}`).digest('hex');\nreturn [{ json: { url: `${convexHttpUrl}/r/overdue`, body, signature, timestamp, today } }];"
+        "jsCode": "const crypto = require('crypto');\nconst secret = $env.LENDLOOP_WEBHOOK_SECRET;\nconst convexHttpUrl = $env.CONVEX_HTTP_URL;\nif (!secret || !convexHttpUrl) throw new Error('missing LENDLOOP_WEBHOOK_SECRET or CONVEX_HTTP_URL');\nconst correlationId = `n8n-${$execution.id}`;\nconst today = new Date().toISOString().slice(0, 10);\nconst body = JSON.stringify({ today });\nconst timestamp = Math.floor(Date.now() / 1000).toString();\nconst signature = crypto.createHmac('sha256', secret).update(`${timestamp}.${body}`).digest('hex');\nreturn [{ json: { url: `${convexHttpUrl}/r/overdue`, body, signature, timestamp, today, correlationId } }];"
       },
       "id": "sign-overdue",
       "name": "Sign overdue request",
@@ -39,31 +41,30 @@
           "parameters": [
             { "name": "content-type", "value": "application/json" },
             { "name": "x-lendloop-signature", "value": "={{ $json.signature }}" },
-            { "name": "x-lendloop-timestamp", "value": "={{ $json.timestamp }}" }
+            { "name": "x-lendloop-timestamp", "value": "={{ $json.timestamp }}" },
+            { "name": "x-lendloop-correlation-id", "value": "={{ $json.correlationId }}" }
           ]
         },
         "sendBody": true,
-        "specifyBody": "string",
+        "contentType": "raw",
+        "rawContentType": "application/json",
         "body": "={{ $json.body }}",
-        "options": {
-          "retry": {
-            "enabled": true,
-            "maxTries": 3,
-            "waitBetweenTries": 2000
-          }
-        }
+        "options": {}
       },
       "id": "fetch-overdue",
       "name": "Fetch overdue",
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000,
       "position": [440, 0]
     },
     {
       "parameters": {
         "mode": "runOnceForAllItems",
         "language": "javaScript",
-        "jsCode": "const resp = $input.first().json;\nconst today = resp.today;\nconst items = (resp.loans ?? []).map((l) => ({ json: { ...l, today } }));\nif (items.length === 0) return [];\nreturn items;"
+        "jsCode": "const resp = $input.first().json;\nconst today = resp.today;\nconst correlationId = $('Sign overdue request').first().json.correlationId;\nconst items = (resp.loans ?? []).map((l) => ({ json: { ...l, today, correlationId } }));\nif (items.length === 0) return [];\nreturn items;"
       },
       "id": "fanout",
       "name": "Fan out overdue",
@@ -75,7 +76,7 @@
       "parameters": {
         "mode": "runOnceForEachItem",
         "language": "javaScript",
-        "jsCode": "const loan = $json;\nconst message = `[lendloop reminder mock]\\nto: ${loan.borrowerEmail ?? '(no email)'}\\nsubject: Return \"${loan.toolName}\" - ${loan.daysOverdue} day(s) overdue\\nbody: Hi ${loan.borrowerName ?? 'neighbor'}, your loan ended on ${loan.endDate}. Please arrange a return.`;\nconsole.log(message);\nreturn { json: { ...loan, channel: 'log', dateKey: loan.today, status: 'sent', detail: `overdue ${loan.daysOverdue}d` } };"
+        "jsCode": "const loan = $json;\nconst to = loan.borrowerEmail ? loan.borrowerEmail.replace(/^(.)[^@]*(@.*)$/, '$1***$2') : '(no email on file)';\nconsole.log(`[lendloop reminder mock] correlation=${loan.correlationId} to=${to} subject=\"Return ${loan.toolName}, ${loan.daysOverdue} day(s) overdue\" endDate=${loan.endDate}`);\nreturn { json: { loanId: loan.loanId, dateKey: loan.today, channel: 'log', status: 'sent', detail: `overdue ${loan.daysOverdue}d`, correlationId: loan.correlationId } };"
       },
       "id": "send-1",
       "name": "Send reminder (mock)",
@@ -87,7 +88,7 @@
       "parameters": {
         "mode": "runOnceForEachItem",
         "language": "javaScript",
-        "jsCode": "const crypto = require('crypto');\nconst secret = $env.LENDLOOP_WEBHOOK_SECRET;\nconst convexHttpUrl = $env.CONVEX_HTTP_URL;\nconst row = $json;\nconst body = JSON.stringify({ loanId: row.loanId, dateKey: row.dateKey, channel: row.channel, status: row.status, detail: row.detail });\nconst timestamp = Math.floor(Date.now() / 1000).toString();\nconst signature = crypto.createHmac('sha256', secret).update(`${timestamp}.${body}`).digest('hex');\nreturn { json: { url: `${convexHttpUrl}/r/reminder-sent`, body, signature, timestamp } };"
+        "jsCode": "const crypto = require('crypto');\nconst secret = $env.LENDLOOP_WEBHOOK_SECRET;\nconst convexHttpUrl = $env.CONVEX_HTTP_URL;\nconst row = $json;\nconst body = JSON.stringify({ loanId: row.loanId, dateKey: row.dateKey, channel: row.channel, status: row.status, detail: row.detail });\nconst timestamp = Math.floor(Date.now() / 1000).toString();\nconst signature = crypto.createHmac('sha256', secret).update(`${timestamp}.${body}`).digest('hex');\nreturn { json: { url: `${convexHttpUrl}/r/reminder-sent`, body, signature, timestamp, correlationId: row.correlationId } };"
       },
       "id": "sign-writeback",
       "name": "Sign write-back",
@@ -104,24 +105,23 @@
           "parameters": [
             { "name": "content-type", "value": "application/json" },
             { "name": "x-lendloop-signature", "value": "={{ $json.signature }}" },
-            { "name": "x-lendloop-timestamp", "value": "={{ $json.timestamp }}" }
+            { "name": "x-lendloop-timestamp", "value": "={{ $json.timestamp }}" },
+            { "name": "x-lendloop-correlation-id", "value": "={{ $json.correlationId }}" }
           ]
         },
         "sendBody": true,
-        "specifyBody": "string",
+        "contentType": "raw",
+        "rawContentType": "application/json",
         "body": "={{ $json.body }}",
-        "options": {
-          "retry": {
-            "enabled": true,
-            "maxTries": 3,
-            "waitBetweenTries": 2000
-          }
-        }
+        "options": {}
       },
       "id": "writeback",
       "name": "Write back reminder log",
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000,
       "position": [1320, 0]
     }
   ],
@@ -135,7 +135,7 @@
   },
   "settings": {
     "executionOrder": "v1",
-    "errorWorkflow": "LendLoop - Errors"
+    "errorWorkflow": "LendLoopErrors01"
   },
   "pinData": {}
 }
