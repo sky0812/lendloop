@@ -4,6 +4,34 @@ Neighborhood tool-lending board. Take-home for Fluence.
 
 Stack: Next.js (App Router) + Clerk + Convex + n8n, all TypeScript.
 
+## Status (2026-12-02)
+
+> Note to self: full end-to-end test is still pending, do it tomorrow before sending the email. Hit every path listed under "built" below, click-through as admin and as the seeded neighbors angle (can verify RBAC by watching rejections in Convex logs).
+
+Built and on `main`:
+
+- Next.js 16 scaffold, Tailwind 4, TypeScript, Clerk Core 3 wired through middleware + `ConvexProviderWithClerk`.
+- Clerk JWT template `convex` created, Convex `auth.config.ts` matches the issuer, `useConvexAuth` guards on every authenticated query so no "not authenticated" race on first load.
+- Convex schema: `users` (with role + trusted), `tools`, `requests`, `loans`, `reminderLog` with a compound index for idempotency.
+- Convex mutations: ownership + role checks server-side (`requireUser`, `requireAdmin`); scheduler kicks the `notify` action on request state changes.
+- Convex HTTP routes `/r/overdue`, `/r/request`, `/r/reminder-sent`, HMAC-verified.
+- Shared HMAC helper (Web Crypto side for Convex isolate, Node side for anywhere else), timestamp tolerance for replay protection.
+- n8n self-hosted via `docker-compose`, 3 workflows imported and activated (request notification, overdue reminders daily cron, error workflow). HTTP retries (3 tries, 2s gap), error workflow referenced by name.
+- Local Cloudflare quick tunnel + `N8N_REQUEST_WEBHOOK_URL` set on Convex env, end-to-end reachable (verified with signed/unsigned POST smoke tests).
+- Seed mutation `seed:run`: 3 neighbors, 7 tools, pending/approved/declined/cancelled requests, active + overdue + returned loans, reminder log entry for the overdue loan.
+- UI pass: amber/stone palette, lucide icons, sticky header, hero section, card primitives (Badge, Button, Card, Empty, Skeleton, Logo), skeleton loaders, polished empty states, click-outside + Esc on modal, mobile-friendly nav.
+- Public landing CTA is auth-aware (Browse / List when signed in, Sign in when not).
+- Repo hygiene: `.env.local` ignored, `AGENTS.md` / `CLAUDE.md` / `.agents/` / `.claude/` / `skills-lock.json` / `convex/_generated/ai/` all gitignored. No secrets in workflow exports.
+
+Open items for the final test pass:
+
+- Full happy path: sign up second Clerk user, request → approve → mark returned, confirm notify webhook fires in n8n executions tab.
+- Manually trigger the overdue reminder workflow, confirm new `reminderLog` row shows up on the overdue seeded loan and the ReminderStrip updates.
+- Re-run seed and confirm the app still looks correct.
+- Try an admin action as a non-admin: should be rejected server-side.
+- Mobile layout eyeball check.
+- Confirm HMAC rejection: hit `/r/overdue` without a signature, expect 401.
+
 ## What it does
 
 - Public page lists available tools by name and category only. Owner info is hidden until you sign in.
