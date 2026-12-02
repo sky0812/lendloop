@@ -6,6 +6,12 @@ Neighborhood tool-lending board. Take-home for Fluence.
 
 Stack: Next.js (App Router) + Clerk + Convex + n8n, all TypeScript.
 
+## Live demo
+
+https://lendloop-demo-282.netlify.app
+
+Next.js on Netlify, a separate Convex production deployment with seed data, Clerk dev instance. n8n is not hosted for the demo: `N8N_REQUEST_WEBHOOK_URL` is not set on the production deployment, so `notify` logs a warning and skips. Notifications and overdue reminders run in the local setup below, the screenshots show them. Reviewer logins are in the application email.
+
 ## Screenshots
 
 Running the full stack needs Clerk, Convex and n8n, so here is what it looks like with seed data.
