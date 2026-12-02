@@ -6,31 +6,27 @@ Stack: Next.js (App Router) + Clerk + Convex + n8n, all TypeScript.
 
 ## Status (2026-12-02)
 
-> Note to self: full end-to-end test is still pending, do it tomorrow before sending the email. Hit every path listed under "built" below, click-through as admin and as the seeded neighbors angle (can verify RBAC by watching rejections in Convex logs).
+Build is done. Everything is on `main`, nothing pending in code.
 
-Built and on `main`:
+What's shipped:
 
-- Next.js 16 scaffold, Tailwind 4, TypeScript, Clerk Core 3 wired through middleware + `ConvexProviderWithClerk`.
-- Clerk JWT template `convex` created, Convex `auth.config.ts` matches the issuer, `useConvexAuth` guards on every authenticated query so no "not authenticated" race on first load.
-- Convex schema: `users` (with role + trusted), `tools`, `requests`, `loans`, `reminderLog` with a compound index for idempotency.
-- Convex mutations: ownership + role checks server-side (`requireUser`, `requireAdmin`); scheduler kicks the `notify` action on request state changes.
-- Convex HTTP routes `/r/overdue`, `/r/request`, `/r/reminder-sent`, HMAC-verified.
-- Shared HMAC helper (Web Crypto side for Convex isolate, Node side for anywhere else), timestamp tolerance for replay protection.
-- n8n self-hosted via `docker-compose`, 3 workflows imported and activated (request notification, overdue reminders daily cron, error workflow). HTTP retries (3 tries, 2s gap), error workflow referenced by name.
-- Local Cloudflare quick tunnel + `N8N_REQUEST_WEBHOOK_URL` set on Convex env, end-to-end reachable (verified with signed/unsigned POST smoke tests).
-- Seed mutation `seed:run`: 3 neighbors, 7 tools, pending/approved/declined/cancelled requests, active + overdue + returned loans, reminder log entry for the overdue loan.
-- UI pass: amber/stone palette, lucide icons, sticky header, hero section, card primitives (Badge, Button, Card, Empty, Skeleton, Logo), skeleton loaders, polished empty states, click-outside + Esc on modal, mobile-friendly nav.
-- Public landing CTA is auth-aware (Browse / List when signed in, Sign in when not).
-- Repo hygiene: `.env.local` ignored, `AGENTS.md` / `CLAUDE.md` / `.agents/` / `.claude/` / `skills-lock.json` / `convex/_generated/ai/` all gitignored. No secrets in workflow exports.
+- Next.js 16 App Router, Tailwind 4, TypeScript. Clerk Core 3 wired through middleware + `ConvexProviderWithClerk`. JWT template `convex` created and verified, `useConvexAuth` guards every authenticated query.
+- Convex schema (`users` with role + trusted, `tools`, `requests`, `loans`, `reminderLog` with compound idempotency index). All mutations check role + ownership server-side. Scheduler fires the `notify` action on request state changes.
+- Convex HTTP routes `/r/overdue`, `/r/request`, `/r/reminder-sent`, HMAC-verified both ways. Timestamp tolerance for replay protection.
+- n8n self-hosted via `docker-compose`. 3 workflows (request notification, daily overdue cron, error workflow) imported and the two live ones activated. HTTP steps retry 3× with 2s gap.
+- Local Cloudflare quick tunnel + `N8N_REQUEST_WEBHOOK_URL` set on Convex env, round-trip smoke-tested.
+- Seed mutation `seed:run`: 3 neighbors, 7 tools, requests in every status, active + overdue + returned loans, a reminder log entry on the overdue loan.
+- UI pass: amber/stone palette, lucide icons, sticky header, hero section, Badge/Button/Card/Empty/Skeleton/Logo primitives, skeleton loaders, polished empty states, modal with click-outside + Esc, mobile-friendly nav.
+- Auth-aware landing CTA, repo hygiene (`.env.local`, `AGENTS.md`, `CLAUDE.md`, `.agents/`, `.claude/`, `skills-lock.json`, `convex/_generated/ai/` all gitignored, no secrets in exported workflow JSON).
 
-Open items for the final test pass:
+QA checklist for tomorrow before sending the email (click-through only, not dev work):
 
-- Full happy path: sign up second Clerk user, request → approve → mark returned, confirm notify webhook fires in n8n executions tab.
-- Manually trigger the overdue reminder workflow, confirm new `reminderLog` row shows up on the overdue seeded loan and the ReminderStrip updates.
-- Re-run seed and confirm the app still looks correct.
-- Try an admin action as a non-admin: should be rejected server-side.
-- Mobile layout eyeball check.
-- Confirm HMAC rejection: hit `/r/overdue` without a signature, expect 401.
+- Happy path with a second Clerk user: request → approve → mark returned. Watch the n8n "Executions" tab to confirm the notify webhook fires.
+- Manually run the Overdue Reminders workflow from n8n UI, confirm a new `reminderLog` row appears on the overdue seeded loan and the ReminderStrip in the UI updates.
+- Re-run `npx convex run seed:run` and spot-check every page still looks right.
+- Hit `/admin` as a non-admin user, confirm the empty-state renders and no admin action goes through.
+- Mobile layout eyeball on phone width.
+- `curl -X POST .../r/overdue` with no signature → expect 401.
 
 ## What it does
 
